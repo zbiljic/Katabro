@@ -119,8 +119,10 @@ struct ScreenURLPickerView: View {
             HStack(spacing: 8) {
                 Image(systemName: "link")
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(ExactHostRoutingRule.normalizedHost(detected.destination.url.host() ?? "")
-                        ?? detected.destination.url.host() ?? detected.destination.url.absoluteString).font(.body)
+                    Text(
+                        ExactHostRoutingRule.normalizedHost(detected.destination.url.host() ?? "")
+                            ?? detected.destination.url.host() ?? detected.destination.url.absoluteString
+                    ).font(.body)
                     Text(verbatim: detected.destination.url.absoluteString).font(.caption.monospaced())
                         .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
