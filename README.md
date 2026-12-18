@@ -17,8 +17,8 @@ Katabro requires macOS 14 or later.
   picker when a saved browser or profile is unavailable.
 - Opens private windows and named profiles in supported Chromium- and
   Firefox-family browsers after user-authorized setup.
-- Provides optional global shortcuts for the menu, clipboard URLs, and on-device
-  screen URL recognition.
+- Provides optional global shortcuts for the menu, clipboard URLs, clipboard
+  text search, and on-device screen URL recognition.
 - Syncs settings through iCloud or a folder you choose.
 - Queues simultaneous requests instead of dropping them.
 - Remains sandboxed and keeps routing history, profile access, shortcuts, and
@@ -122,12 +122,68 @@ Katabro quits.
   display under the pointer and recognize web URLs locally with Apple Vision.
   The optional shortcut is Control-Command-X and is configured in
   `Settings → General → Screen URL Capture`.
+- **Clipboard search:** Enable the optional Control-Shift-Command-B shortcut in
+  `Settings → Search → Search Clipboard` to search copied text with the selected
+  engine and choose a browser.
 
-All three shortcuts are device-local and off by default. Clipboard and menu
+All global shortcuts are device-local and off by default. Clipboard and menu
 shortcuts require neither Accessibility nor Input Monitoring access. Screen URL
 capture requests Screen Recording access only for that feature; screenshots,
 recognized text, and detected URLs remain in memory and are not saved, synced,
 or sent to a service.
+
+### Search selected text
+
+Select text in a supporting app, choose **Services → Search with Katabro**, then
+choose a browser, profile, or private window. Assign a keyboard shortcut in
+**System Settings → Keyboard → Keyboard Shortcuts → Services → Searching**, or
+click **Configure Selected Text Shortcut…** in **Settings → Search** to open
+the system shortcut settings. This is separate from Katabro's global shortcuts:
+a Services shortcut receives the source
+app's selected text. Apps, canvases, terminals, and secure fields that do not
+expose selected text may not support it.
+
+To search text you have copied, enable **Search Clipboard** in **Settings →
+Search**. Its suggested shortcut is **Control-Shift-Command-B**, disabled by
+default; click its recorder to choose another combination. With Katabro running,
+the shortcut reads the first clipboard item's plain text once and opens the
+browser picker using the selected engine. It leaves the clipboard unchanged and
+does not treat URL-shaped text as a link to open. Empty or oversized text shows
+an error. Clipboard search uses the same query limits and privacy behavior as
+selected-text search.
+
+Choose an engine in **Settings → Search**. Built-in choices are Baidu, Bing,
+Brave Search, DuckDuckGo (initial selection), Ecosia, Google, Kagi, Mojeek,
+Qwant, Startpage, Yahoo, Yandex, and You.com. The chosen engine is independent
+of each browser's default. Kagi and You.com may require sign-in or a subscription
+in the chosen browser; Katabro does not collect credentials.
+
+**Manage Search Engines…** lets you add, edit, and remove custom engines.
+Use a unique name and an absolute HTTP(S) search URL with exactly one
+`%s` inside a query parameter value. Percent-encode non-ASCII characters and
+symbols such as brackets elsewhere in the URL. For example:
+
+```text
+https://en.wikipedia.org/w/index.php?search=%s
+http://localhost:8080/search?q=%s
+```
+
+Only GET query templates are supported; path templates, POST requests,
+suggestions, and engine discovery are not. HTTP queries are unencrypted.
+Built-ins cannot be edited or removed. Removing the active custom engine
+requires confirmation and switches future searches to DuckDuckGo. Already
+accepted requests retain their original destination.
+
+Searches always show the picker and cannot save a provider-host rule.
+Whitespace is normalized and queries are limited to 2,000 UTF-8 bytes.
+URL-looking selections are searched as text. Engine selection and custom
+engines stay on this Mac. Selected text is read from the supplied Services
+pasteboard; the general clipboard is unchanged unless you explicitly choose
+Copy Link in the picker. Queries are not saved or synced by Katabro.
+
+Choosing a browser sends the query to the provider. Browser history follows
+browser settings. All engines use URLs and GET, including Startpage; this
+does not inherit the provider website's POST/history privacy behavior.
 
 ### Settings sync
 

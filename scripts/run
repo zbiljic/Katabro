@@ -19,7 +19,7 @@ UI review surfaces:
 Fixture states:
   normal | loading | no-browsers | browser-discovery-error
   service-errors | many-browsers | file-url | browser-profiles | script-setup | script-replace
-  recent-routes | recent-routes-empty
+  selected-text-search | recent-routes | recent-routes-empty
   no-urls | many-urls | screen-capture-denied | vision-unavailable
 
 Appearances:
@@ -55,7 +55,7 @@ esac
 state=${2:-normal}
 
 case "$state" in
-    normal | loading | no-browsers | browser-discovery-error | service-errors | many-browsers | file-url | browser-profiles | script-setup | script-replace | recent-routes | recent-routes-empty | no-urls | many-urls | screen-capture-denied | vision-unavailable)
+    selected-text-search | normal | loading | no-browsers | browser-discovery-error | service-errors | many-browsers | file-url | browser-profiles | script-setup | script-replace | recent-routes | recent-routes-empty | no-urls | many-urls | screen-capture-denied | vision-unavailable)
         ;;
     *)
         echo "Unknown UI fixture state: $state" >&2

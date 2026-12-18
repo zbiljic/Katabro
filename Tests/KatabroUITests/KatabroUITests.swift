@@ -913,6 +913,171 @@ final class KatabroUITests: XCTestCase {
     }
 
     @MainActor
+    func testSearchEngineManagement() { // swiftlint:disable:this function_body_length
+        let suite = "search-\(UUID().uuidString)"
+        var application = launch(
+            surface: "settings",
+            state: "selected-text-search",
+            appearance: "light",
+            preferencesSuite: suite,
+            resetsPreferences: true
+        )
+        defer { application.terminate() }
+        assertExists(application.scrollViews["settings.search.form"])
+        application.buttons["settings.search.manage"].click()
+        let edit = application.buttons["settings.search.edit"]
+        let remove = application.buttons["settings.search.remove"]
+        application.staticTexts["Google"].click()
+        XCTAssertFalse(edit.isEnabled)
+        XCTAssertFalse(remove.isEnabled)
+        application.buttons["settings.search.add"].click()
+        let name = application.textFields["settings.search.editor.name"]
+        let template = application.textFields["settings.search.editor.template"]
+        assertExists(name)
+        name.click()
+        name.typeText("Wikipedia Test")
+        template.click()
+        template.typeText("https://en.wikipedia.org/w/index.php?search=%s")
+        application.buttons["Save"].click()
+        application.buttons["Done"].click()
+        let picker = application.popUpButtons["settings.search.engine"]
+        picker.click()
+        application.menuItems["Wikipedia Test"].click()
+        application.terminate()
+
+        application = launch(
+            surface: "settings", state: "selected-text-search", appearance: "dark", preferencesSuite: suite
+        )
+        assertExists(application.popUpButtons["settings.search.engine"])
+        XCTAssertTrue(
+            accessibilityCopy(in: application.popUpButtons["settings.search.engine"])
+                .contains("Wikipedia Test")
+        )
+        application.buttons["settings.search.manage"].click()
+        application.staticTexts["Wikipedia Test"].click()
+        application.buttons["settings.search.edit"].click()
+        let editedName = application.textFields["settings.search.editor.name"]
+        editedName.click()
+        editedName.typeKey("a", modifierFlags: .command)
+        editedName.typeText("Wikipedia Renamed")
+        application.buttons["Save"].click()
+        application.buttons["Done"].click()
+        XCTAssertTrue(
+            accessibilityCopy(in: application.popUpButtons["settings.search.engine"])
+                .contains("Wikipedia Renamed")
+        )
+        application.buttons["settings.search.manage"].click()
+        application.buttons["settings.search.add"].click()
+        application.textFields["settings.search.editor.name"].click()
+        application.textFields["settings.search.editor.name"].typeText("Invalid")
+        application.textFields["settings.search.editor.template"].click()
+        application.textFields["settings.search.editor.template"].typeText("javascript:alert(%s)")
+        XCTAssertFalse(application.buttons["Save"].isEnabled)
+        assertExists(application.staticTexts["settings.search.editor.error"])
+        application.buttons["Cancel"].click()
+        application.staticTexts["Wikipedia Renamed"].click()
+        application.buttons["settings.search.remove"].click()
+        assertExists(application.sheets.buttons["Remove"])
+        XCTAssertTrue(application.sheets.staticTexts.allElementsBoundByIndex.contains {
+            accessibilityCopy(in: $0).contains("DuckDuckGo")
+        })
+        application.sheets.buttons["Cancel"].click()
+        assertExists(application.staticTexts["Wikipedia Renamed"])
+        application.buttons["settings.search.remove"].click()
+        application.sheets.buttons["Remove"].click()
+        application.buttons["Done"].click()
+        XCTAssertTrue(accessibilityCopy(in: application.popUpButtons["settings.search.engine"]).contains("DuckDuckGo"))
+    }
+
+    @MainActor
+    func testSearchPickerCannotRemember() {
+        let application = launch(surface: "picker", state: "selected-text-search")
+        defer { application.terminate() }
+        assertExists(application.descendants(matching: .any)["picker.destination"])
+        assertDoesNotExist(application.descendants(matching: .any)["picker.remember-host"])
+        application.typeKey(.escape, modifierFlags: [])
+        assertExists(application.descendants(matching: .any)["picker.cancellation-receipt"])
+    }
+
+    @MainActor
+    func testClipboardSearchShortcutSettings() {
+        let suite = "clipboard-search-\(UUID().uuidString)"
+        var application = launch(
+            surface: "settings",
+            state: "normal",
+            appearance: "light",
+            preferencesSuite: suite,
+            resetsPreferences: true
+        )
+        defer { application.terminate() }
+        application.descendants(matching: .any)["settings.clipboard-url.shortcut-toggle"].firstMatch.click()
+        application.descendants(matching: .any)["settings.pane.search"].click()
+        let form = application.scrollViews["settings.search.form"]
+        assertExists(form)
+        let serviceButton = application.buttons["settings.search.service-shortcut"]
+        assertExists(serviceButton)
+        serviceButton.click()
+        XCTAssertFalse(application.alerts.firstMatch.exists)
+        let toggle = application.descendants(matching: .any)["settings.search.clipboard.shortcut-toggle"].firstMatch
+        let recorder = application.descendants(matching: .any)["settings.search.clipboard.shortcut-field"].firstMatch
+        assertExists(toggle)
+        makeHittable(toggle, in: form, scrolling: .up)
+        XCTAssertFalse(isControlOn(toggle))
+        XCTAssertEqual(shortcutValue(recorder), "⌃⇧⌘B")
+        toggle.click()
+        XCTAssertTrue(isControlOn(toggle))
+        let status = application.descendants(matching: .any)["settings.search.clipboard.shortcut-status"].firstMatch
+        assertExists(status)
+        XCTAssertEqual(status.value as? String, "Global shortcut is registered.")
+        makeHittable(recorder, in: form, scrolling: .up)
+        recorder.click()
+        XCTAssertEqual(shortcutValue(recorder), "Press keys")
+        recorder.typeKey("b", modifierFlags: [.control, .command])
+        XCTAssertEqual(status.value as? String, "This shortcut is already in use by another app or Katabro command.")
+        recorder.click()
+        recorder.typeKey("b", modifierFlags: [.control, .shift, .command])
+        XCTAssertEqual(status.value as? String, "Global shortcut is registered.")
+        recorder.click()
+        recorder.typeKey(.escape, modifierFlags: [])
+        XCTAssertEqual(shortcutValue(recorder), "⌃⇧⌘B")
+        attachScreenshot(named: "Search-clipboard-shortcut-light", from: application)
+        application.terminate()
+        application = launch(
+            surface: "settings",
+            state: "selected-text-search",
+            appearance: "dark",
+            preferencesSuite: suite
+        )
+        let darkForm = application.scrollViews["settings.search.form"]
+        let darkToggle = application.descendants(matching: .any)["settings.search.clipboard.shortcut-toggle"].firstMatch
+        let darkRecorder = application.descendants(matching: .any)["settings.search.clipboard.shortcut-field"]
+            .firstMatch
+        assertExists(darkForm)
+        assertExists(darkToggle)
+        makeHittable(darkToggle, in: darkForm, scrolling: .up)
+        XCTAssertTrue(isControlOn(darkToggle))
+        XCTAssertEqual(shortcutValue(darkRecorder), "⌃⇧⌘B")
+        darkToggle.click()
+        XCTAssertFalse(isControlOn(darkToggle))
+        attachScreenshot(named: "Search-clipboard-shortcut-dark", from: application)
+    }
+
+    @MainActor
+    func testServiceShortcutSettingsFailure() {
+        let application = launch(surface: "settings", state: "service-errors")
+        defer { application.terminate() }
+        application.descendants(matching: .any)["settings.pane.search"].click()
+        application.buttons["settings.search.service-shortcut"].click()
+        let alert = application.sheets.firstMatch
+        assertExists(alert)
+        let text = alert.staticTexts.allElementsBoundByIndex.map { accessibilityCopy(in: $0) }.joined(separator: " ")
+        XCTAssertTrue(text.contains("Couldn’t Open Keyboard Settings"), text)
+        XCTAssertTrue(text.contains("Searching"), text)
+        application.typeKey(.escape, modifierFlags: [])
+        assertDoesNotExist(alert)
+    }
+
+    @MainActor
     func testSettingsPaneSwitching() {
         let application = launch(
             surface: "settings",
@@ -939,6 +1104,9 @@ final class KatabroUITests: XCTestCase {
         pickerTab.click()
         assertExists(application.scrollViews["settings.picker.form"])
         assertExists(application.descendants(matching: .any)["settings.picker.orientation"])
+        application.descendants(matching: .any)["settings.pane.search"].click()
+        assertExists(application.scrollViews["settings.search.form"])
+        assertExists(application.popUpButtons["settings.search.engine"])
         rulesTab.click()
         assertExists(application.scrollViews["settings.rules.form"])
         assertExists(
@@ -982,6 +1150,9 @@ final class KatabroUITests: XCTestCase {
                 named: "Settings-browsers-normal-\(appearance)",
                 from: application
             )
+            application.descendants(matching: .any)["settings.pane.search"].click()
+            assertExists(application.scrollViews["settings.search.form"])
+            attachScreenshot(named: "Settings-search-\(appearance)", from: application)
             application.descendants(matching: .any)["settings.pane.rules"].click()
             assertExists(application.scrollViews["settings.rules.form"])
             attachScreenshot(
@@ -1563,7 +1734,7 @@ extension KatabroUITests {
                 "Katabro UI Review — Settings"
             ]
             assertExists(reviewWindow)
-            XCTAssertEqual(reviewWindow.frame.width, 560, accuracy: 2)
+            XCTAssertEqual(reviewWindow.frame.width, 620, accuracy: 2)
             XCTAssertLessThanOrEqual(reviewWindow.frame.height, 620)
 
             for requestID in newestIDs {
@@ -2840,6 +3011,7 @@ private extension KatabroUITests {
             application.launchArguments += ["--ui-picker-edge", pickerEdge]
         }
         application.launch()
+        application.activate()
         return application
     }
 

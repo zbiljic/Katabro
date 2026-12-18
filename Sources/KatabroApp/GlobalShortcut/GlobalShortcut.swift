@@ -31,6 +31,11 @@ struct GlobalShortcut: Codable, Equatable, Sendable {
         displayKey: "K",
         modifiers: [.option, .command]
     )
+    static let searchClipboardDefault = Self(
+        keyCode: 11,
+        displayKey: "B",
+        modifiers: [.control, .shift, .command]
+    )
 
     var isValid: Bool {
         modifiers.rawValue.nonzeroBitCount >= 2

@@ -274,7 +274,7 @@ final class BrowserPickerCoordinator: NSObject { // swiftlint:disable:this type_
                 let pickerReason: RoutingDecisionLogEntry.Decision.BrowserPickerReason = if case .open = decision {
                     .savedTargetUnavailable
                 } else {
-                    .noMatchingRule
+                    request.source.isSearch ? .searchRequested : .noMatchingRule
                 }
                 dependencies.routingDecisionLogStore.updateDecision(
                     for: request.id,
@@ -393,7 +393,8 @@ final class BrowserPickerCoordinator: NSObject { // swiftlint:disable:this type_
             destination: request.destination,
             targets: targets,
             pickerShortcuts: dependencies.preferencesStore.pickerShortcuts,
-            pickerPreferences: dependencies.preferencesStore.pickerPreferences
+            pickerPreferences: dependencies.preferencesStore.pickerPreferences,
+            allowsRememberingSelection: !request.source.isSearch
         )
         presentedStore = store
 
@@ -471,7 +472,7 @@ final class BrowserPickerCoordinator: NSObject { // swiftlint:disable:this type_
             return
         }
 
-        let ruleIntent = remembersSelection
+        let ruleIntent = !request.source.isSearch && remembersSelection
             && (request.destination.scheme == .http || request.destination.scheme == .https)
             ? ExactHostRoutingRule(
                 host: request.destination.url.host() ?? "",

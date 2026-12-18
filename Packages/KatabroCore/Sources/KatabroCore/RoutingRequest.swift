@@ -6,6 +6,12 @@ public struct RoutingRequest: Hashable, Identifiable, Sendable {
         case commandLine
         case customURL
         case screenCapture
+        case selectedTextSearch
+        case clipboardSearch
+
+        public var isSearch: Bool {
+            self == .selectedTextSearch || self == .clipboardSearch
+        }
     }
 
     public let id: UUID

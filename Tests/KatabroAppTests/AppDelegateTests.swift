@@ -3,7 +3,7 @@ import AppKit
 import KatabroCore
 import Testing
 
-// swiftlint:disable multiline_arguments type_body_length
+// swiftlint:disable multiline_arguments type_body_length file_length
 
 @MainActor
 @Suite("Application lifecycle")
@@ -164,6 +164,7 @@ struct AppDelegateTests {
         )
         delegate.screenURLCaptureSettings.setEnabled(true)
         delegate.clipboardURLShortcutSettings.setEnabled(true)
+        delegate.clipboardSearchShortcutSettings.setEnabled(true)
         delegate.menuBarShortcutSettings.setEnabled(true)
         menuActions.eventTime = 10
         center.post(name: NSMenu.didBeginTrackingNotification, object: menu)
@@ -173,6 +174,7 @@ struct AppDelegateTests {
             registrar.unregisterCalls.dropFirst(beforeTermination.count) == [
                 .screenURLCapture,
                 .openURLFromClipboard,
+                .searchClipboard,
                 .showKatabroMenu,
             ]
         )
@@ -190,6 +192,7 @@ struct AppDelegateTests {
         let defaults = isolatedShortcutDefaults()
         defaults.set(true, forKey: ScreenURLCaptureSettings.enabledKey)
         defaults.set(true, forKey: AppDelegate.clipboardShortcutEnabledKey)
+        defaults.set(true, forKey: AppDelegate.clipboardSearchShortcutEnabledKey)
         defaults.set(true, forKey: AppDelegate.menuBarShortcutEnabledKey)
         let delegate = AppDelegate(
             dependencies: AppDependencies(
@@ -205,14 +208,48 @@ struct AppDelegateTests {
             )
         )
 
+        let previousProvider = NSApplication.shared.servicesProvider
+        defer {
+            delegate.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
+            NSApplication.shared.servicesProvider = previousProvider
+        }
         delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
+        #expect((NSApplication.shared.servicesProvider as AnyObject?) === delegate.selectedTextSearchService)
+        let replacement = NSObject()
+        NSApplication.shared.servicesProvider = replacement
+        delegate.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
+        #expect((NSApplication.shared.servicesProvider as AnyObject?) === replacement)
 
         #expect(registrar.registerCalls == [
             .screenURLCapture,
             .openURLFromClipboard,
             .showKatabroMenu,
+            .searchClipboard,
         ])
     }
+
+    #if DEBUG
+        @Test("review launch leaves the live Services provider untouched")
+        func reviewDoesNotRegisterServices() {
+            let previousProvider = NSApplication.shared.servicesProvider
+            let sentinel = NSObject()
+            NSApplication.shared.servicesProvider = sentinel
+            let configuration = DevelopmentUIConfiguration(surface: .menu, state: .normal)
+            let delegate = AppDelegate(
+                dependencies: DevelopmentUIFixtures.dependencies(for: .normal),
+                developmentUIConfiguration: configuration
+            )
+            defer {
+                delegate.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
+                for window in NSApplication.shared.windows where window.title == configuration.windowTitle {
+                    window.close()
+                }
+                NSApplication.shared.servicesProvider = previousProvider
+            }
+            delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
+            #expect((NSApplication.shared.servicesProvider as AnyObject?) === sentinel)
+        }
+    #endif
 
     @Test("clipboard shortcut refreshes the current generation and routes exactly once")
     func clipboardShortcutRefreshesAndRoutes() async throws {
@@ -479,4 +516,4 @@ private final class AppDelegateRegistrarFake: GlobalHotKeyRegistering {
     }
 }
 
-// swiftlint:enable multiline_arguments type_body_length
+// swiftlint:enable multiline_arguments type_body_length file_length

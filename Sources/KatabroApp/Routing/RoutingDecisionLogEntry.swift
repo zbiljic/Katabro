@@ -15,11 +15,14 @@ struct RoutingDecisionLogEntry: Equatable, Identifiable, Sendable {
     enum Decision: Equatable, Sendable {
         // swiftlint:disable:next nesting
         enum BrowserPickerReason: Equatable, Sendable {
+            case searchRequested
             case noMatchingRule
             case savedTargetUnavailable
 
             var summary: String {
                 switch self {
+                case .searchRequested:
+                    "Search requested"
                 case .noMatchingRule:
                     "No matching rule"
                 case .savedTargetUnavailable:
@@ -160,6 +163,10 @@ struct RoutingDecisionLogEntry: Equatable, Identifiable, Sendable {
             "Command Line"
         case .customURL:
             "Custom URL"
+        case .selectedTextSearch:
+            "Selected Text Search"
+        case .clipboardSearch:
+            "Clipboard Search"
         case .screenCapture:
             "Screen Capture"
         }
@@ -171,6 +178,7 @@ struct RoutingDecisionLogEntry: Equatable, Identifiable, Sendable {
 
     var ruleCandidate: RuleCandidate? {
         guard
+            !source.isSearch,
             destinationKind == .web,
             let webScheme,
             let normalizedHost,

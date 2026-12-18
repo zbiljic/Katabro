@@ -57,12 +57,15 @@ struct KatabroApp: App {
 
         Settings {
             SettingsView(
+                searchSettings: appDelegate.dependencies.searchSettings,
                 browserDiscovery: appDelegate.dependencies.browserDiscovery,
                 browserProfileStore: appDelegate.dependencies.browserProfileStore,
                 defaultBrowserClient: appDelegate.dependencies.defaultBrowserClient,
                 loginItemClient: appDelegate.dependencies.loginItemClient,
                 menuBarShortcutSettings: appDelegate.menuBarShortcutSettings,
                 clipboardURLShortcutSettings: appDelegate.clipboardURLShortcutSettings,
+                clipboardSearchShortcutSettings: appDelegate.clipboardSearchShortcutSettings,
+                openServiceShortcutSettings: appDelegate.dependencies.openServiceShortcutSettings,
                 screenURLCaptureSettings: appDelegate.screenURLCaptureSettings,
                 screenCaptureClient: appDelegate.dependencies.screenCaptureClient,
                 visionURLRecognitionClient: appDelegate.dependencies.visionURLRecognitionClient,

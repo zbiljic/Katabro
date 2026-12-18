@@ -323,8 +323,11 @@ struct BrowserPickerCoordinatorTests { // swiftlint:disable:this type_body_lengt
         #expect(!String(reflecting: entry).contains("expected"))
     }
 
-    @Test("presents an empty discovery result without inventing a selection")
-    func handlesEmptyDiscovery() async throws {
+    @Test(
+        "presents an empty discovery result without inventing a selection",
+        arguments: [RoutingRequest.Source.system, .selectedTextSearch, .clipboardSearch]
+    )
+    func handlesEmptyDiscovery(source: RoutingRequest.Source) async throws {
         let coordinator = makeCoordinator(
             discovery: BrowserDiscoveryFake(),
             launcher: BrowserLauncherFake()
@@ -333,7 +336,7 @@ struct BrowserPickerCoordinatorTests { // swiftlint:disable:this type_body_lengt
         try coordinator.route(
             RoutingRequest(
                 destination: IncomingURL("https://example.com"),
-                source: .system
+                source: source
             )
         )
         await coordinator.waitForPendingOperations()
@@ -1041,6 +1044,73 @@ extension BrowserPickerCoordinatorTests {
                 targetDisplayLabel: "Example Browser"
             )
         )
+    }
+
+    @Test("queued search keeps its accepted destination after engine changes", arguments: [
+        RoutingRequest.Source.selectedTextSearch, .clipboardSearch,
+    ])
+    func queuedSearchSnapshot(source: RoutingRequest.Source) async throws {
+        let defaults = try #require(UserDefaults(suiteName: "SearchQueue.\(UUID().uuidString)"))
+        let settings = SearchSettings(defaults: defaults)
+        let first = try RoutingRequest(destination: IncomingURL("https://first.example"), source: .system)
+        let search = try RoutingRequest(
+            destination: #require(settings.selectedEngine).destination(for: "C++ 🦊"),
+            source: source
+        )
+        let browser = makeBrowser()
+        let launcher = BrowserLauncherFake()
+        let coordinator = makeCoordinator(
+            discovery: BrowserDiscoveryFake(browsers: [browser]), launcher: launcher
+        )
+        coordinator.route(first)
+        await coordinator.waitForPendingOperations()
+        coordinator.route(search)
+        try settings.select("builtin.google")
+        #expect(coordinator.pendingRequestCount == 1)
+        coordinator.cancel()
+        await coordinator.waitForPendingOperations()
+        #expect(coordinator.presentedStore?.destination == search.destination)
+        #expect(coordinator.presentedStore?.destination.url.host() == "duckduckgo.com")
+        #expect(coordinator.presentedStore?.canRememberSelection == false)
+        coordinator.cancel()
+        await coordinator.waitForPendingOperations()
+        #expect(coordinator.pendingRequestCount == 0)
+        #expect(coordinator.presentedStore == nil)
+        #expect(launcher.openedRequests.isEmpty)
+    }
+
+    @Test("search always asks and rejects forged remember callbacks", arguments: [
+        RoutingRequest.Source.selectedTextSearch, .clipboardSearch,
+    ])
+    func searchRejectsRules(source: RoutingRequest.Source) async throws {
+        let browser = makeBrowser()
+        let destination = try IncomingURL("https://example.com/?q=private")
+        let preferences = PreferencesStore()
+        preferences.setExactHostRoutingRule(for: destination, targetIdentifier: "old-target")
+        let launcher = BrowserLauncherFake()
+        let log = RoutingDecisionLogStore()
+        var select: ((BrowserLaunchTarget, Bool) -> Void)?
+        let coordinator = makeCoordinator(
+            discovery: BrowserDiscoveryFake(browsers: [browser]),
+            launcher: launcher,
+            preferencesStore: preferences,
+            routingDecisionClient: RoutingDecisionClient { _, _ in .open(targetIdentifier: "old-target") },
+            routingDecisionLogStore: log
+        ) { _, onSelect, _, _ in
+            select = onSelect
+            return BrowserPickerPresentationFake()
+        }
+        coordinator.route(RoutingRequest(destination: destination, source: source))
+        await coordinator.waitForPendingOperations()
+        #expect(launcher.openedRequests.isEmpty)
+        #expect(coordinator.presentedStore?.canRememberSelection == false)
+        #expect(log.entries.first?.decision == .browserPicker(reason: .searchRequested))
+        let callback = try #require(select)
+        callback(makeTarget(browser), true)
+        await coordinator.waitForPendingOperations()
+        #expect(launcher.openedRequests.count == 1)
+        #expect(preferences.exactHostRoutingRules.first?.targetIdentifier == "old-target")
+        #expect(log.entries.first?.ruleCandidate == nil)
     }
 
     @Test("checked selection saves only after successful launch")

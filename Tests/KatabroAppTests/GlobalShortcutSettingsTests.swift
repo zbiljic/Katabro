@@ -20,23 +20,25 @@ struct GlobalShortcutSettingsTests {
         }
     }
 
-    @Test("enables, changes, persists, and disables one registration")
-    func lifecycleAndPersistence() {
+    @Test("enables, changes, persists, and disables one registration", arguments: [
+        GlobalHotKeyIdentifier.openURLFromClipboard, .searchClipboard,
+    ])
+    func lifecycleAndPersistence(identifier: GlobalHotKeyIdentifier) {
         let defaults = isolatedDefaults()
         let registrar = KeyedRegistrarFake()
-        let settings = makeSettings(defaults: defaults, registrar: registrar)
+        let settings = makeSettings(identifier: identifier, defaults: defaults, registrar: registrar)
         let replacement = GlobalShortcut(keyCode: 8, displayKey: "C", modifiers: [.command, .option])
 
         settings.setEnabled(true)
-        #expect(registrar.registeredIdentifiers == [.openURLFromClipboard])
+        #expect(registrar.registeredIdentifiers == [identifier])
         #expect(settings.registrationStatus == .registered)
-        #expect(settings.registeredDisplayValue == "⌃⌘B")
+        #expect(settings.registeredDisplayValue == defaultShortcut(for: identifier).displayValue)
 
         settings.setShortcut(replacement)
-        #expect(registrar.shortcuts[.openURLFromClipboard] == replacement)
+        #expect(registrar.shortcuts[identifier] == replacement)
         #expect(settings.shortcut == replacement)
 
-        let reload = makeSettings(defaults: defaults, registrar: KeyedRegistrarFake())
+        let reload = makeSettings(identifier: identifier, defaults: defaults, registrar: KeyedRegistrarFake())
         #expect(reload.isEnabled)
         #expect(reload.shortcut == replacement)
 
@@ -171,12 +173,14 @@ struct GlobalShortcutSettingsTests {
         let screen = makeSettings(identifier: .screenURLCapture, registrar: registrar)
         let clipboard = makeSettings(identifier: .openURLFromClipboard, registrar: registrar)
         let menu = makeSettings(identifier: .showKatabroMenu, registrar: registrar)
+        let search = makeSettings(identifier: .searchClipboard, registrar: registrar)
         screen.setEnabled(true)
         clipboard.setEnabled(true)
         menu.setEnabled(true)
+        search.setEnabled(true)
 
         menu.suspendRuntimeRegistration()
-        #expect(registrar.registeredIdentifiers == [.screenURLCapture, .openURLFromClipboard])
+        #expect(registrar.registeredIdentifiers == [.screenURLCapture, .openURLFromClipboard, .searchClipboard])
 
         menu.resumeRuntimeRegistration()
         #expect(registrar.registeredIdentifiers == Set(commandIdentifiers))
@@ -209,12 +213,14 @@ struct GlobalShortcutSettingsTests {
         let screen = makeSettings(identifier: .screenURLCapture, registrar: registrar)
         let clipboard = makeSettings(identifier: .openURLFromClipboard, registrar: registrar)
         let menu = makeSettings(identifier: .showKatabroMenu, registrar: registrar)
+        let search = makeSettings(identifier: .searchClipboard, registrar: registrar)
         screen.setEnabled(true)
         clipboard.setEnabled(true)
         menu.setEnabled(true)
+        search.setEnabled(true)
 
         menu.setShortcutRecording(true)
-        #expect(registrar.registeredIdentifiers == [.screenURLCapture, .openURLFromClipboard])
+        #expect(registrar.registeredIdentifiers == [.screenURLCapture, .openURLFromClipboard, .searchClipboard])
         menu.setShortcutRecording(false)
         #expect(registrar.registeredIdentifiers == Set(commandIdentifiers))
     }
@@ -224,23 +230,32 @@ struct GlobalShortcutSettingsTests {
         var screenCalls = 0
         var clipboardCalls = 0
         var menuCalls = 0
+        var searchCalls = 0
         let registrar = KeyedRegistrarFake()
         let screen = makeSettings(identifier: .screenURLCapture, registrar: registrar) { _ in screenCalls += 1 }
         let clipboard = makeSettings(identifier: .openURLFromClipboard, registrar: registrar) { _ in
             clipboardCalls += 1
         }
         let menu = makeSettings(identifier: .showKatabroMenu, registrar: registrar) { _ in menuCalls += 1 }
+        let search = makeSettings(identifier: .searchClipboard, registrar: registrar) { _ in searchCalls += 1 }
         screen.setEnabled(true)
         clipboard.setEnabled(true)
         menu.setEnabled(true)
+        search.setEnabled(true)
 
         registrar.fire(identifier: .showKatabroMenu)
         #expect(screenCalls == 0)
         #expect(clipboardCalls == 0)
         #expect(menuCalls == 1)
+        #expect(searchCalls == 0)
 
         screen.setEnabled(false)
         registrar.fire(identifier: .openURLFromClipboard)
+        #expect(clipboardCalls == 1)
+        #expect(menuCalls == 1)
+        #expect(searchCalls == 0)
+        registrar.fire(identifier: .searchClipboard)
+        #expect(searchCalls == 1)
         #expect(clipboardCalls == 1)
         #expect(menuCalls == 1)
     }
@@ -259,12 +274,14 @@ struct GlobalShortcutSettingsTests {
         #expect(receivedInvocation == GlobalHotKeyInvocation(eventTime: 42.5))
     }
 
-    @Test("duplicate chords conflict on the second command and preserve the first")
-    func duplicateConflict() {
+    @Test("duplicate chords conflict on the second command and preserve the first", arguments: [
+        GlobalHotKeyIdentifier.showKatabroMenu, .searchClipboard,
+    ])
+    func duplicateConflict(identifier: GlobalHotKeyIdentifier) {
         let registrar = KeyedRegistrarFake()
         let screen = makeSettings(identifier: .screenURLCapture, registrar: registrar)
         let clipboard = makeSettings(identifier: .openURLFromClipboard, registrar: registrar)
-        let menu = makeSettings(identifier: .showKatabroMenu, registrar: registrar)
+        let menu = makeSettings(identifier: identifier, registrar: registrar)
         screen.setEnabled(true)
         clipboard.setEnabled(true)
         menu.setShortcut(.screenURLCaptureDefault)
@@ -362,9 +379,11 @@ struct GlobalShortcutSettingsTests {
         let screen = makeSettings(identifier: .screenURLCapture, registrar: registrar)
         let clipboard = makeSettings(identifier: .openURLFromClipboard, registrar: registrar)
         let menu = makeSettings(identifier: .showKatabroMenu, registrar: registrar)
+        let search = makeSettings(identifier: .searchClipboard, registrar: registrar)
         screen.setEnabled(true)
         clipboard.setEnabled(true)
         menu.setEnabled(true)
+        search.setEnabled(true)
         var recordingNotifications: [Bool] = []
         let field = GlobalShortcutField.ShortcutTextField()
         let recorder = GlobalShortcutField(
@@ -382,7 +401,7 @@ struct GlobalShortcutSettingsTests {
         field.beginPointerRecording()
         recorder.beginRecording(in: field)
         #expect(field.stringValue == GlobalShortcutField.recordingPrompt)
-        #expect(registrar.registeredIdentifiers == [.screenURLCapture, .showKatabroMenu])
+        #expect(registrar.registeredIdentifiers == [.screenURLCapture, .showKatabroMenu, .searchClipboard])
 
         GlobalShortcutField.dismantleNSView(field, coordinator: recorder)
 
@@ -404,9 +423,11 @@ struct GlobalShortcutSettingsTests {
         var screenCalls = 0
         var clipboardCalls = 0
         var menuCalls = 0
+        var searchCalls = 0
         var registry = GlobalHotKeyCallbackRegistry()
         registry.set({ _ in screenCalls += 1 }, for: .screenURLCapture)
         registry.set({ _ in clipboardCalls += 1 }, for: .openURLFromClipboard)
+        registry.set({ _ in searchCalls += 1 }, for: .searchClipboard)
         registry.set({ invocation in
             #expect(invocation == GlobalHotKeyInvocation(eventTime: 12.25))
             menuCalls += 1
@@ -427,10 +448,18 @@ struct GlobalShortcutSettingsTests {
         #expect(screenCalls == 0)
         #expect(clipboardCalls == 0)
         #expect(menuCalls == 1)
+        #expect(searchCalls == 0)
+        #expect(registry.dispatch(
+            signature: GlobalHotKeyIdentifier.signature,
+            rawIdentifier: GlobalHotKeyIdentifier.searchClipboard.rawValue,
+            invocation: invocation
+        ))
+        #expect(searchCalls == 1)
+        #expect(menuCalls == 1)
     }
 
     private var commandIdentifiers: [GlobalHotKeyIdentifier] {
-        [.screenURLCapture, .openURLFromClipboard, .showKatabroMenu]
+        [.screenURLCapture, .openURLFromClipboard, .showKatabroMenu, .searchClipboard]
     }
 
     private func makeSettings(
@@ -451,6 +480,9 @@ struct GlobalShortcutSettingsTests {
         case .showKatabroMenu:
             suffix = "menu"
             defaultShortcut = .showKatabroMenuDefault
+        case .searchClipboard:
+            suffix = "search"
+            defaultShortcut = .searchClipboardDefault
         default:
             fatalError("Unknown test command identifier")
         }
@@ -475,6 +507,7 @@ struct GlobalShortcutSettingsTests {
         case .screenURLCapture: .screenURLCaptureDefault
         case .openURLFromClipboard: .openURLFromClipboardDefault
         case .showKatabroMenu: .showKatabroMenuDefault
+        case .searchClipboard: .searchClipboardDefault
         default: fatalError("Unknown test command identifier")
         }
     }

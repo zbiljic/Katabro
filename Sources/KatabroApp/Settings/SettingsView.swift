@@ -1,12 +1,15 @@
 import SwiftUI
 
 struct SettingsView: View {
+    let searchSettings: SearchSettings
     let browserDiscovery: any BrowserDiscovering
     let browserProfileStore: BrowserProfileStore
     let defaultBrowserClient: DefaultBrowserClient
     let loginItemClient: LoginItemClient
     let menuBarShortcutSettings: GlobalShortcutSettings
     let clipboardURLShortcutSettings: GlobalShortcutSettings
+    let clipboardSearchShortcutSettings: GlobalShortcutSettings
+    let openServiceShortcutSettings: () -> Bool
     let screenURLCaptureSettings: ScreenURLCaptureSettings
     let screenCaptureClient: ScreenCaptureClient
     let visionURLRecognitionClient: VisionURLRecognitionClient
@@ -19,12 +22,15 @@ struct SettingsView: View {
     let onPreviewPicker: () -> Void
 
     init(
+        searchSettings: SearchSettings,
         browserDiscovery: any BrowserDiscovering,
         browserProfileStore: BrowserProfileStore,
         defaultBrowserClient: DefaultBrowserClient,
         loginItemClient: LoginItemClient,
         menuBarShortcutSettings: GlobalShortcutSettings,
         clipboardURLShortcutSettings: GlobalShortcutSettings,
+        clipboardSearchShortcutSettings: GlobalShortcutSettings,
+        openServiceShortcutSettings: @escaping () -> Bool,
         screenURLCaptureSettings: ScreenURLCaptureSettings,
         screenCaptureClient: ScreenCaptureClient,
         visionURLRecognitionClient: VisionURLRecognitionClient,
@@ -36,12 +42,15 @@ struct SettingsView: View {
         allowsSystemProfileConfiguration: Bool = true,
         onPreviewPicker: @escaping () -> Void
     ) {
+        self.searchSettings = searchSettings
         self.browserDiscovery = browserDiscovery
         self.browserProfileStore = browserProfileStore
         self.defaultBrowserClient = defaultBrowserClient
         self.loginItemClient = loginItemClient
         self.menuBarShortcutSettings = menuBarShortcutSettings
         self.clipboardURLShortcutSettings = clipboardURLShortcutSettings
+        self.clipboardSearchShortcutSettings = clipboardSearchShortcutSettings
+        self.openServiceShortcutSettings = openServiceShortcutSettings
         self.screenURLCaptureSettings = screenURLCaptureSettings
         self.screenCaptureClient = screenCaptureClient
         self.visionURLRecognitionClient = visionURLRecognitionClient
@@ -111,6 +120,17 @@ struct SettingsView: View {
             }
             .tag(SettingsPane.picker)
 
+            SearchSettingsView(
+                settings: searchSettings,
+                clipboardShortcutSettings: clipboardSearchShortcutSettings,
+                openServiceShortcutSettings: openServiceShortcutSettings
+            )
+            .tabItem {
+                Label(SettingsPane.search.displayName, systemImage: SettingsPane.search.systemImage)
+                    .accessibilityIdentifier(AccessibilityIdentifier.settingsSearchPane)
+            }
+            .tag(SettingsPane.search)
+
             RulesSettingsView(
                 preferencesStore: preferencesStore,
                 routingDecisionLogStore: routingDecisionLogStore
@@ -138,8 +158,9 @@ struct SettingsView: View {
                 }
                 .tag(SettingsPane.about)
         }
+        // Keep the settings panes out of the native toolbar overflow menu.
         .frame(
-            minWidth: 560,
+            minWidth: 620,
             minHeight: 560
         )
     }

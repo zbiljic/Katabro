@@ -4,11 +4,12 @@ struct GlobalHotKeyInvocation: Equatable, Sendable {
     let eventTime: TimeInterval
 }
 
-struct GlobalHotKeyIdentifier: RawRepresentable, Hashable, Sendable {
+nonisolated struct GlobalHotKeyIdentifier: RawRepresentable, Hashable, Sendable {
     static let signature: UInt32 = 0x4B41_5452
     static let screenURLCapture = Self(rawValue: 1)
     static let openURLFromClipboard = Self(rawValue: 2)
     static let showKatabroMenu = Self(rawValue: 3)
+    static let searchClipboard = Self(rawValue: 4)
 
     let rawValue: UInt32
 }

@@ -4,6 +4,7 @@ enum SettingsPane: String, CaseIterable, Hashable {
     case general
     case browsers
     case picker
+    case search
     case rules
     case about
 
@@ -15,6 +16,8 @@ enum SettingsPane: String, CaseIterable, Hashable {
             "Browsers"
         case .picker:
             "Picker"
+        case .search:
+            "Search"
         case .rules:
             "Rules"
         case .about:
@@ -30,6 +33,8 @@ enum SettingsPane: String, CaseIterable, Hashable {
             "globe"
         case .picker:
             "list.bullet.rectangle"
+        case .search:
+            "magnifyingglass"
         case .rules:
             "arrow.triangle.branch"
         case .about:

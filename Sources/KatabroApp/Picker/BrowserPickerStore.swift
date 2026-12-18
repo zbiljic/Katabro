@@ -5,6 +5,7 @@ import SwiftUI
 @MainActor
 @Observable
 final class BrowserPickerStore {
+    let allowsRememberingSelection: Bool
     let destination: IncomingURL
     let targets: [BrowserLaunchTarget]
     let pickerShortcuts: [String: PickerShortcut]
@@ -13,7 +14,7 @@ final class BrowserPickerStore {
     private(set) var isRememberingSelection = false
 
     var canRememberSelection: Bool {
-        !targets.isEmpty
+        allowsRememberingSelection && !targets.isEmpty
             && pickerPreferences.showsRememberChoice
             && (destination.scheme == .http || destination.scheme == .https)
     }
@@ -38,8 +39,10 @@ final class BrowserPickerStore {
         destination: IncomingURL,
         targets: [BrowserLaunchTarget],
         pickerShortcuts: [String: PickerShortcut] = [:],
-        pickerPreferences: BrowserPickerPreferences = BrowserPickerPreferences()
+        pickerPreferences: BrowserPickerPreferences = BrowserPickerPreferences(),
+        allowsRememberingSelection: Bool = true
     ) {
+        self.allowsRememberingSelection = allowsRememberingSelection
         self.destination = destination
         self.targets = targets
         self.pickerShortcuts = pickerShortcuts

@@ -24,7 +24,8 @@ struct RoutingDecisionClient {
         for request: RoutingRequest,
         rules: [ExactHostRoutingRule]
     ) async -> Decision {
-        await resolve(request, rules)
+        guard !request.source.isSearch else { return .ask }
+        return await resolve(request, rules)
     }
 
     static let exactHostRules = Self { request, rules in

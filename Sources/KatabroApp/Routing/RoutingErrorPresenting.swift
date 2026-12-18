@@ -14,7 +14,9 @@ struct AlertRoutingErrorPresenter: RoutingErrorPresenting {
     ) {
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "Katabro Couldn’t Open This Link"
+        alert.messageText = error is SearchEngine.ValidationError || error is SearchSettings.SettingsError
+            ? "Katabro Couldn’t Search This Text"
+            : "Katabro Couldn’t Open This Link"
         alert.informativeText = error.localizedDescription
         let dismissButton = alert.addButton(
             withTitle: "Dismiss"

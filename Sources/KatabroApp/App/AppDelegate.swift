@@ -4,6 +4,15 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     static let clipboardShortcutEnabledKey = "clipboardURL.globalShortcutEnabled.v1"
     static let clipboardShortcutKey = "clipboardURL.globalShortcut.v1"
+    static let clipboardSearchShortcutEnabledKey = "clipboardSearch.globalShortcutEnabled.v1"
+    static let clipboardSearchShortcutKey = "clipboardSearch.globalShortcut.v1"
+    static let clipboardSearchShortcutConfiguration = GlobalShortcutSettings.Configuration(
+        identifier: .searchClipboard,
+        enabledKey: clipboardSearchShortcutEnabledKey,
+        shortcutKey: clipboardSearchShortcutKey,
+        defaultShortcut: .searchClipboardDefault,
+        registrationAllowed: true
+    )
     static let menuBarShortcutEnabledKey = "menuBar.globalShortcutEnabled.v1"
     static let menuBarShortcutKey = "menuBar.globalShortcut.v1"
 
@@ -23,6 +32,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
         }
     #endif
+
+    lazy var selectedTextSearchService = SelectedTextSearchService(
+        settings: { [dependencies] in dependencies.searchSettings },
+        route: { [weak self] request in self?.pickerCoordinator.route(request) },
+        presentError: { [dependencies] error in dependencies.errorPresenter.present(error) }
+    )
 
     lazy var pickerCoordinator = BrowserPickerCoordinator(
         dependencies: dependencies
@@ -63,6 +78,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     ) { [weak self] _ in
         self?.openClipboardURL()
     }
+
+    lazy var clipboardSearchShortcutSettings = GlobalShortcutSettings(
+        configuration: Self.clipboardSearchShortcutConfiguration,
+        defaults: dependencies.globalShortcutDefaults,
+        registrar: dependencies.globalHotKeyRegistrar
+    ) { [weak self] in self?.searchClipboard() }
 
     lazy var menuBarShortcutSettings = GlobalShortcutSettings(
         configuration: .init(
@@ -143,15 +164,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         screenURLCaptureSettings.start()
         clipboardURLShortcutSettings.start()
         menuBarShortcutSettings.start()
+        clipboardSearchShortcutSettings.start()
         onboardingCoordinator.presentIfNeeded()
+        NSApplication.shared.servicesProvider = selectedTextSearchService
     }
 
     func applicationWillTerminate(
         _: Notification
     ) {
+        if (NSApplication.shared.servicesProvider as AnyObject?) === selectedTextSearchService {
+            NSApplication.shared.servicesProvider = nil
+        }
         clipboardURLSnapshotStore.stopMonitoring()
         screenURLCaptureSettings.unregister()
         clipboardURLShortcutSettings.unregister()
+        clipboardSearchShortcutSettings.unregister()
         menuBarShortcutSettings.unregister()
         menuBarPresentationState.disconnect()
         dependencies.routingDecisionLogStore.clear()
@@ -176,5 +203,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func openClipboardURL() {
         clipboardURLSnapshotStore.refresh()
         pickerCoordinator.openClipboardURL(clipboardURLSnapshotStore.url)
+    }
+
+    func searchClipboard() {
+        selectedTextSearchService.search(dependencies.readClipboardText(), source: .clipboardSearch)
     }
 }

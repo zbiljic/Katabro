@@ -23,6 +23,7 @@
 
     enum DevelopmentUIState: String, CaseIterable {
         case normal
+        case selectedTextSearch = "selected-text-search"
         case loading
         case noBrowsers = "no-browsers"
         case browserDiscoveryError = "browser-discovery-error"
@@ -43,6 +44,8 @@
             switch self {
             case .normal, .serviceErrors, .noURLs, .manyURLs, .screenCaptureDenied, .visionUnavailable:
                 .general
+            case .selectedTextSearch:
+                .search
             case .recentRoutes, .recentRoutesEmpty:
                 .rules
             case .loading, .noBrowsers, .browserDiscoveryError, .manyBrowsers, .fileURL, .browserProfiles, .scriptSetup,
@@ -207,7 +210,7 @@
                     discoveredBrowsers
                 )
             case .normal, .serviceErrors, .fileURL, .browserProfiles, .scriptSetup, .scriptReplace, .recentRoutes,
-                 .recentRoutesEmpty, .noURLs, .manyURLs, .screenCaptureDenied, .visionUnavailable:
+                 .recentRoutesEmpty, .noURLs, .manyURLs, .screenCaptureDenied, .visionUnavailable, .selectedTextSearch:
                 discoveredBrowsers = browsers(
                     count: 4
                 )
@@ -347,6 +350,8 @@
                         for: state
                     )
                 ),
+                readClipboardText: { "Katabro clipboard C++ 🦊" },
+                openServiceShortcutSettings: { state != .serviceErrors },
                 settingsNavigationStore: SettingsNavigationStore(
                     selectedPane: state.settingsInitialPane
                 ),
@@ -375,8 +380,24 @@
                     for: state,
                     preferencesSuite: preferencesSuite,
                     resetsPreferences: resetsPreferences
-                )
+                ),
+                searchSettings: SearchSettings(defaults: developmentSearchDefaults(
+                    state: state, preferencesSuite: preferencesSuite, resetsPreferences: resetsPreferences
+                ))
             )
+        }
+
+        private static func developmentSearchDefaults(
+            state: DevelopmentUIState, preferencesSuite: String?, resetsPreferences: Bool
+        ) -> UserDefaults {
+            let suite = "com.zbiljic.katabro.ui-review.\(preferencesSuite ?? state.rawValue).search"
+            guard let defaults = UserDefaults(suiteName: suite) else {
+                fatalError("Could not create isolated search fixture defaults")
+            }
+            if preferencesSuite == nil || resetsPreferences {
+                defaults.removePersistentDomain(forName: suite)
+            }
+            return defaults
         }
 
         private static func developmentShortcutDefaults(
@@ -427,6 +448,8 @@
             let rawValue = switch state {
             case .manyBrowsers:
                 "https://documentation.preview.long-subdomain.example.com/guides/browser-routing?source=clipboard-fixture"
+            case .selectedTextSearch:
+                "https://duckduckgo.com/?q=Katabro%20search"
             case .fileURL:
                 "file:///fixture/index.html"
             default:
@@ -447,7 +470,7 @@
                     count: 12
                 )
             case .normal, .serviceErrors, .fileURL, .browserProfiles, .scriptSetup, .scriptReplace, .recentRoutes,
-                 .recentRoutesEmpty, .noURLs, .manyURLs, .screenCaptureDenied, .visionUnavailable:
+                 .recentRoutesEmpty, .noURLs, .manyURLs, .screenCaptureDenied, .visionUnavailable, .selectedTextSearch:
                 browsers(
                     count: 4
                 )
@@ -460,6 +483,8 @@
             pickerPreferences: BrowserPickerPreferences = BrowserPickerPreferences()
         ) -> BrowserPickerStore {
             let rawDestination = switch state {
+            case .selectedTextSearch:
+                "https://duckduckgo.com/?q=Katabro%20search"
             case .fileURL:
                 "file:///fixture/index.html"
             case .manyBrowsers:
@@ -473,7 +498,8 @@
                 destination: destination ?? fallbackDestination(),
                 targets: pickerTargets(for: state),
                 pickerShortcuts: pickerShortcuts ?? self.pickerShortcuts(for: state),
-                pickerPreferences: pickerPreferences
+                pickerPreferences: pickerPreferences,
+                allowsRememberingSelection: state != .selectedTextSearch
             )
         }
 
@@ -824,6 +850,7 @@
         let pickerCoordinator: BrowserPickerCoordinator
         @State private var menuBarShortcutSettings: GlobalShortcutSettings
         @State private var clipboardURLShortcutSettings: GlobalShortcutSettings
+        @State private var clipboardSearchShortcutSettings: GlobalShortcutSettings
         @State private var screenURLCaptureSettings: ScreenURLCaptureSettings
 
         init(
@@ -858,6 +885,11 @@
                 clipboardURLSnapshotStore.refresh()
                 pickerCoordinator.openClipboardURL(clipboardURLSnapshotStore.url)
             }
+            let clipboardSearchShortcutSettings = GlobalShortcutSettings(
+                configuration: AppDelegate.clipboardSearchShortcutConfiguration,
+                defaults: dependencies.globalShortcutDefaults,
+                registrar: dependencies.globalHotKeyRegistrar
+            )
             let menuBarShortcutSettings = GlobalShortcutSettings(
                 configuration: .init(
                     identifier: .showKatabroMenu,
@@ -877,9 +909,11 @@
                 screenURLCaptureSettings.start()
                 clipboardURLShortcutSettings.start()
                 menuBarShortcutSettings.start()
+                clipboardSearchShortcutSettings.start()
             }
             _screenURLCaptureSettings = State(initialValue: screenURLCaptureSettings)
             _clipboardURLShortcutSettings = State(initialValue: clipboardURLShortcutSettings)
+            _clipboardSearchShortcutSettings = State(initialValue: clipboardSearchShortcutSettings)
             _menuBarShortcutSettings = State(initialValue: menuBarShortcutSettings)
         }
 
@@ -888,12 +922,15 @@
                 switch configuration.surface {
                 case .settings:
                     SettingsView(
+                        searchSettings: dependencies.searchSettings,
                         browserDiscovery: dependencies.browserDiscovery,
                         browserProfileStore: dependencies.browserProfileStore,
                         defaultBrowserClient: dependencies.defaultBrowserClient,
                         loginItemClient: dependencies.loginItemClient,
                         menuBarShortcutSettings: menuBarShortcutSettings,
                         clipboardURLShortcutSettings: clipboardURLShortcutSettings,
+                        clipboardSearchShortcutSettings: clipboardSearchShortcutSettings,
+                        openServiceShortcutSettings: dependencies.openServiceShortcutSettings,
                         screenURLCaptureSettings: screenURLCaptureSettings,
                         screenCaptureClient: dependencies.screenCaptureClient,
                         visionURLRecognitionClient: dependencies.visionURLRecognitionClient,
@@ -1179,7 +1216,7 @@
                 ].contains(configuration.state)
                 if usesRecentRoutesSize {
                     return NSSize(
-                        width: 560,
+                        width: 620,
                         height: 560
                     )
                 }

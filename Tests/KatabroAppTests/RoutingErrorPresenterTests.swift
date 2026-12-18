@@ -5,8 +5,8 @@ import Testing
 @MainActor
 @Suite("Routing error alert", .serialized)
 struct RoutingErrorPresenterTests {
-    @Test("Escape dismisses the alert")
-    func escapeDismissal() {
+    @Test("Escape dismisses routing and search alerts", arguments: [false, true])
+    func escapeDismissal(isSearch: Bool) {
         var sentKey = false
         var timedOut = false
         let timeout = Timer(timeInterval: 2, repeats: false) { _ in
@@ -42,7 +42,10 @@ struct RoutingErrorPresenterTests {
         RunLoop.main.add(timeout, forMode: .modalPanel)
         RunLoop.main.add(keyTimer, forMode: .modalPanel)
 
-        AlertRoutingErrorPresenter().present(NSError(domain: "RoutingErrorPresenterTests", code: 1))
+        let error: any Error = isSearch
+            ? SearchEngine.ValidationError.query
+            : NSError(domain: "RoutingErrorPresenterTests", code: 1)
+        AlertRoutingErrorPresenter().present(error)
 
         #expect(sentKey)
         #expect(!timedOut)

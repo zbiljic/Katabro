@@ -58,6 +58,10 @@
         )
     }
 
+    #Preview("Settings — Search") {
+        settingsPreview(state: .selectedTextSearch, pane: .search)
+    }
+
     #Preview("Settings — About") {
         settingsPreview(
             state: .normal,
@@ -196,13 +200,21 @@
             registrar: dependencies.globalHotKeyRegistrar
         )
 
+        let clipboardSearchShortcutSettings = GlobalShortcutSettings(
+            configuration: AppDelegate.clipboardSearchShortcutConfiguration,
+            defaults: dependencies.globalShortcutDefaults,
+            registrar: dependencies.globalHotKeyRegistrar
+        )
         return SettingsView(
+            searchSettings: dependencies.searchSettings,
             browserDiscovery: dependencies.browserDiscovery,
             browserProfileStore: dependencies.browserProfileStore,
             defaultBrowserClient: dependencies.defaultBrowserClient,
             loginItemClient: dependencies.loginItemClient,
             menuBarShortcutSettings: menuBarShortcutSettings,
             clipboardURLShortcutSettings: clipboardURLShortcutSettings,
+            clipboardSearchShortcutSettings: clipboardSearchShortcutSettings,
+            openServiceShortcutSettings: dependencies.openServiceShortcutSettings,
             screenURLCaptureSettings: ScreenURLCaptureSettings(
                 defaults: isolatedPreviewScreenURLDefaults(),
                 registrar: dependencies.globalHotKeyRegistrar,

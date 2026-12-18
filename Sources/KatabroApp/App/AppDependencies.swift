@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import KatabroCore
 
 @MainActor
@@ -13,6 +13,8 @@ struct AppDependencies {
     var browserProfileStore = BrowserProfileStore()
     let preferencesStore: PreferencesStore
     var clipboardURLClient = ClipboardURLClient.live
+    var readClipboardText: () -> String? = { nil }
+    var openServiceShortcutSettings: () -> Bool = { false }
     var settingsNavigationStore = SettingsNavigationStore()
     var configurationFolderClient = ConfigurationFolderClient.live
     var userScriptBridge = UserScriptBridge(
@@ -23,6 +25,13 @@ struct AppDependencies {
     var visionURLRecognitionClient = VisionURLRecognitionClient.unavailable
     var globalHotKeyRegistrar: any GlobalHotKeyRegistering = InertGlobalHotKeyRegistrar()
     var globalShortcutDefaults: UserDefaults = .standard
+
+    var searchSettings = SearchSettings(defaults: {
+        guard let defaults = UserDefaults(suiteName: "Katabro.Search.Inert.\(UUID().uuidString)") else {
+            fatalError("Could not create isolated search defaults")
+        }
+        return defaults
+    }())
 
     static let live: Self = {
         let userScriptBridge = UserScriptBridge()
@@ -43,11 +52,22 @@ struct AppDependencies {
             routingDecisionLogStore: RoutingDecisionLogStore(),
             browserProfileStore: .live(),
             preferencesStore: .live(),
+            readClipboardText: { NSPasteboard.general.pasteboardItems?.first?.string(forType: .string) },
+            openServiceShortcutSettings: {
+                guard
+                    let url =
+                    URL(string: "x-apple.systempreferences:com.apple.preference.keyboard?Shortcuts_Services")
+                else {
+                    return false
+                }
+                return NSWorkspace.shared.open(url)
+            },
             userScriptBridge: userScriptBridge,
             screenCaptureClient: .live,
             visionURLRecognitionClient: .live,
             globalHotKeyRegistrar: GlobalHotKeyRegistrar(),
-            globalShortcutDefaults: .standard
+            globalShortcutDefaults: .standard,
+            searchSettings: SearchSettings()
         )
     }()
 }
