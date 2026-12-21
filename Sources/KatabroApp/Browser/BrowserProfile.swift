@@ -10,6 +10,13 @@ enum BrowserPrivateMode: Equatable, Sendable {
     case firefox
     case opera
 
+    static func support(for bundleIdentifier: String) -> Self? {
+        if bundleIdentifier.lowercased() == "com.ardia.browser" {
+            return .chromium
+        }
+        return BrowserProfileSupport.support(for: bundleIdentifier)?.privateMode
+    }
+
     var arguments: [String] {
         switch self {
         case .chromium:

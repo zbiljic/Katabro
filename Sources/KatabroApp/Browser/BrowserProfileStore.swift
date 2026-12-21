@@ -186,7 +186,7 @@ final class BrowserProfileStore {
 
             guard
                 includesArgumentTargets,
-                let support = BrowserProfileSupport.support(
+                let privateMode = BrowserPrivateMode.support(
                     for: browser.browser.bundleIdentifier
                 )
             else {
@@ -196,7 +196,7 @@ final class BrowserProfileStore {
             targets.append(
                 BrowserLaunchTarget(
                     browser: browser,
-                    kind: .privateWindow(support.privateMode)
+                    kind: .privateWindow(privateMode)
                 )
             )
             targets.append(

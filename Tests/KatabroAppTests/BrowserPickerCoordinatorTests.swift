@@ -1205,6 +1205,18 @@ extension BrowserPickerCoordinatorTests {
         #expect(coordinator.presentedStore == nil)
     }
 
+    @Test("Ardia offers an incognito window with the launcher helper")
+    func ardiaPrivateWindow() throws {
+        let browser = makeBrowser(identifier: "com.ardia.browser", name: "Ardia")
+        let store = BrowserProfileStore()
+        let targets = store.targets(for: [browser], includesArgumentTargets: true)
+        let destination = try IncomingURL("https://example.com/")
+
+        #expect(targets.map(\.kind) == [.standard, .privateWindow(.chromium)])
+        #expect(targets.last?.browserArguments(for: destination) == ["--incognito", "https://example.com/"])
+        #expect(store.targets(for: [browser], includesArgumentTargets: false).map(\.kind) == [.standard])
+    }
+
     @Test("automatic routing preserves private and profile target kinds")
     func automaticallyLaunchesArgumentTargets() async throws {
         let browser = makeBrowser(
