@@ -28,26 +28,19 @@ Katabro requires macOS 14 or later.
 
 ## Installation
 
-Prebuilt [releases](https://github.com/zbiljic/Katabro/releases) are being
-prepared. Once published, install the app and bundled CLI with:
+Install the app and bundled CLI with:
 
 ```sh
 brew install --cask zbiljic/tap/katabro
 ```
 
-For manual installation, download the release ZIP, unzip it, and move
-`Katabro.app` to `/Applications`.
+For manual installation, download `Katabro-VERSION-arm64.zip` from the
+[latest release](https://github.com/zbiljic/Katabro/releases/latest), unzip it,
+and move `Katabro.app` to `/Applications`.
 
-Initial releases are ad hoc signed and not notarized. If macOS blocks opening
-Katabro, go to **System Settings → Privacy & Security → Open Anyway**, then
-confirm **Open**. See [Apple's guide](https://support.apple.com/en-us/102445).
-
-Alternatively, if you trust the downloaded release, remove its quarantine
-attribute in Terminal, then open Katabro again:
-
-```sh
-xattr -dr com.apple.quarantine /Applications/Katabro.app
-```
+Check the release notes for signing status. Ad hoc signed builds, such as older
+releases, lack an Apple notarization ticket. For a notarized release, verify
+the ZIP checksum if macOS reports a problem and report unexpected warnings.
 
 Local and folder sync work; iCloud sync requires a separate provisioned build.
 
